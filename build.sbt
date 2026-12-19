@@ -23,19 +23,45 @@ ThisBuild / scmInfo :=
   ).some
 ThisBuild / licenses := props.licenses
 
+lazy val checkRootNotPublished = taskKey[Unit](
+  "Check that the root project is not published and depends on no module (https://github.com/kevin-lee/just-semver/issues/295)"
+)
+
 lazy val justSemVer = (project in file("."))
   .enablePlugins(DevOopsGitHubReleasePlugin)
   .settings(
     name := props.RepoName,
     description := "Semantic Versioning (SemVer) for Scala",
-  )
-  .dependsOn(
-    coreJvm,
-    coreJs,
-    coreNative,
-    decverJvm,
-    decverJs,
-    decverNative,
+    /* The root project has no sources. Users depend on `just-semver-core` and `just-semver-decver`.
+     * If the root project is published with module dependencies, it brings the Scala.js and Scala Native modules
+     * to JVM users (https://github.com/kevin-lee/just-semver/issues/295).
+     */
+    publish / skip := true,
+    checkRootNotPublished := {
+      val projectId          = thisProject.value.id
+      val isPublishSkipped   = (publish / skip).value
+      val moduleDependencies = thisProject.value.dependencies.map(_.project.project)
+
+      val problems = List(
+        if (isPublishSkipped) None
+        else Some(s"`$projectId / publish / skip` must be true, but it is false."),
+        if (moduleDependencies.isEmpty) None
+        else
+          Some(s"`$projectId` must not depend on any module, but it depends on ${moduleDependencies.mkString(", ")}."),
+      ).flatten
+
+      problems match {
+        case Nil =>
+          streams.value.log.info(s"`$projectId` is not published and depends on no module.")
+        case _ =>
+          throw new MessageOnlyException(
+            s"""The root project `$projectId` must not be published, and it must not depend on any module.
+               |If it is published with module dependencies, JVM users get the Scala.js and Scala Native
+               |standard libraries on their classpath (https://github.com/kevin-lee/just-semver/issues/295).
+               |${problems.map(problem => s"- $problem").mkString("\n")}""".stripMargin
+          )
+      }
+    },
   )
   .aggregate(
     coreJvm,
