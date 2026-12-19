@@ -56,7 +56,8 @@ jobs:
           sbt \
             ++${{ matrix.scala.version }} \
             "scalafixAll --check" \
-            scalafmtCheckAll
+            scalafmtCheckAll \
+            checkRootNotPublished
 
       - name: "[PR] Build All for ${{ matrix.scala.name }} v${{ matrix.scala.version }} - PR-#${{ github.event.pull_request.number }} - ${{ github.run_number }}"
         if: github.event_name == 'pull_request'
@@ -76,4 +77,5 @@ jobs:
           sbt \
             ++${{ matrix.scala.version }} \
             "scalafixAll --check" \
-            scalafmtCheckAll
+            scalafmtCheckAll \
+            checkRootNotPublished
